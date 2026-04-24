@@ -2,8 +2,9 @@ package com.sensordata;
 
 import java.io.BufferedWriter;
 import java.io.FileWriter;
+import java.io.IOException;
 
-public class SensorDataProcessor{
+public class SensorDataProcessor {
 
     // Senson data and limits.
     public double[][][] data;
@@ -28,54 +29,55 @@ public class SensorDataProcessor{
 
     // calculate data
     public void calculate(double d) {
-
         long startTime = System.nanoTime();
-
-        int i, j, k = 0;
+        int i, j, k;
         double[][][] data2 = new double[data.length][data[0].length][data[0][0].length];
 
-        BufferedWriter out;
-
-        // Write racing stats data into a file
-        try {
-            out = new BufferedWriter(new FileWriter("RacingStatsData.txt"));
-
+        try (BufferedWriter out = new BufferedWriter(new FileWriter("RacingStatsData.txt"))) {
             for (i = 0; i < data.length; i++) {
                 for (j = 0; j < data[0].length; j++) {
+
+                    // Strategy 2: Average calculations outside the k-loop
+                    // Strategy 1: Store in variable to avoid redundant computation
+                    double avgData2 = average(data2[i][j]);
+                    double avgData = average(data[i][j]);
+
                     for (k = 0; k < data[0][0].length; k++) {
                         data2[i][j][k] = data[i][j][k] / d - Math.pow(limit[i][j], 2.0);
 
-                        if (average(data2[i][j]) > 10 && average(data2[i][j]) < 50)
+                        // Strategy 4: Re-ordered logic assuming 'else if (data2 > data)' is most common
+                        if (data2[i][j][k] > data[i][j][k]) {
                             break;
-                        else if (Math.max(data[i][j][k], data2[i][j][k]) > data[i][j][k])
+                        }
+                        // Strategy 1 and 2: Use the pre-calculated average variables
+                        else if (avgData2 > 10 && avgData2 < 50) {
                             break;
-                        else if (Math.pow(Math.abs(data[i][j][k]), 3) < Math.pow(Math.abs(data2[i][j][k]), 3)
-                                && average(data[i][j]) < data2[i][j][k] && (i + 1) * (j + 1) > 0)
+                        }
+                        // Strategy 3: Simplified Math.max comparison
+                        // Strategy 5: Simplified absolute value comparison without pow() because it is
+                        // unnecessary
+                        else if (Math.abs(data[i][j][k]) < Math.abs(data2[i][j][k])
+                                && avgData < data2[i][j][k]
+                                && (i + 1) * (j + 1) > 0) {
                             data2[i][j][k] *= 2;
-                        else
+                        } else {
                             continue;
+                        }
                     }
                 }
             }
 
             for (i = 0; i < data2.length; i++) {
-                for (j = 0; j < data2[0].length; j++) {
+                for (j = 0; j < data2[i].length; j++) {
                     out.write(data2[i][j] + "\t");
                 }
             }
-
             out.close();
-
-            long endTime = System.nanoTime();
-            long elapsedMs = (endTime - startTime) / 1_000_000;
-            System.out.println("calculate() completed in " + elapsedMs + " ms");
-
-        } catch (Exception e) {
-            System.out.println("Error= " + e);
-            long endTime = System.nanoTime();
-            long elapsedMs = (endTime - startTime) / 1_000_000;
-            System.out.println("calculate() failed after " + elapsedMs + " ms");
+        } catch (IOException e) {
+            throw new RuntimeException("Error writing to file", e);
         }
+        long endTime = System.nanoTime();
+        System.out.println("calculate() completed in " + ((endTime - startTime) / 1_000_000) + " ms");
     }
-    
+
 }
