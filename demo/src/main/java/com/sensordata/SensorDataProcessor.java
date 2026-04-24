@@ -42,18 +42,30 @@ public class SensorDataProcessor{
 
             for (i = 0; i < data.length; i++) {
                 for (j = 0; j < data[0].length; j++) {
-                    for (k = 0; k < data[0][0].length; k++) {
-                        data2[i][j][k] = data[i][j][k] / d - Math.pow(limit[i][j], 2.0);
+                    double limitPow = limit[i][j] * limit[i][j];
+                    double avgData = average(data[i][j]);
+                    double sumData2 = 0.0;
+                    int kLength = data[0][0].length;
+                    
+                    // Pre-calculate sum bounds to avoid division inside the inner loop
+                    double lowerSumBound = 10.0 * kLength;
+                    double upperSumBound = 50.0 * kLength;
 
-                        if (average(data2[i][j]) > 10 && average(data2[i][j]) < 50)
+                    for (k = 0; k < kLength; k++) {
+                        double val = data[i][j][k];
+                        double val2 = val / d - limitPow;
+                        data2[i][j][k] = val2;
+                        sumData2 += val2;
+
+                        if (sumData2 > lowerSumBound && sumData2 < upperSumBound) {
                             break;
-                        else if (Math.max(data[i][j][k], data2[i][j][k]) > data[i][j][k])
+                        } else if (val2 > val) {
                             break;
-                        else if (Math.pow(Math.abs(data[i][j][k]), 3) < Math.pow(Math.abs(data2[i][j][k]), 3)
-                                && average(data[i][j]) < data2[i][j][k] && (i + 1) * (j + 1) > 0)
+                        } else if (Math.abs(val) < Math.abs(val2)
+                                && avgData < val2 && (i + 1) * (j + 1) > 0) {
                             data2[i][j][k] *= 2;
-                        else
-                            continue;
+                            sumData2 += val2;
+                        }
                     }
                 }
             }
